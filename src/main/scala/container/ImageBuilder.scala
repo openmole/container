@@ -67,15 +67,20 @@ object ImageBuilder:
     def extractOCI(architecture: String = "amd64") =
       val index = Registry.decodeOCIIndex((image.file.toScala / "index.json").contentAsString).get
 
-      val blobIndex =
-        val d = DockerMetadata.OCI.parseDigest(index.manifests.head.digest)
-        Registry.decodeOCIIndex((image.file.toScala / "blobs" / d.hashType / d.hash).contentAsString).get
-
       val manifest =
-        val descriptor = blobIndex.manifests.find(_.platform.map(_.architecture).contains(architecture)).head
-        val d = DockerMetadata.OCI.parseDigest(descriptor.digest)
-        Registry.decodeManifestSchema2((image.file.toScala / "blobs" / d.hashType / d.hash).contentAsString).get
+        val descriptor = index.manifests.head
+        def content =
+          val d = DockerMetadata.OCI.parseDigest(descriptor.digest)
+          (image.file.toScala / "blobs" / d.hashType / d.hash).contentAsString
+        descriptor.mediaType match
+          case "application/vnd.oci.image.index.v1+json" =>
+            val blobIndex = Registry.decodeOCIIndex(content).get
+            val descriptor = blobIndex.manifests.find(_.platform.map(_.architecture).contains(architecture)).head
+            Registry.decodeManifestSchema2(content).get
 
+          case "application/vnd.oci.image.manifest.v1+json" =>
+            Registry.decodeManifestSchema2(content).get
+      
       val layers =
         manifest.layers.map: l =>
           val d = DockerMetadata.OCI.parseDigest(l.digest)
