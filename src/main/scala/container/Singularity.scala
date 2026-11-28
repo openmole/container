@@ -80,6 +80,43 @@ object Singularity:
       command = image.command
     )
 
+  def buildSIFFromOCIDirectory(
+    image: OCIDirectory,
+    sif: File,
+    singularityCommand: String = "singularity",
+    architecture: String = "amd64",
+    logger: PrintStream = tool.outputLogger): SingularityImageFile =
+
+    val index = Registry.decodeOCIIndex((image.file.toScala / "index.json").contentAsString).get
+    val manifestDigest =
+      image.tag match
+        case None => index.manifests.last.digest
+        case Some(tag) =>
+          val found = index.manifests.find(_.annotations.getOrElse(Map())("org.opencontainers.image.ref.name") == tag)
+          found match
+            case Some(m) => m.digest
+            case None => index.manifests.last.digest
+
+    val manifest = OCI.parseManifest(image.file, architecture)
+
+    ProcessUtil.successOrThrow(
+      Seq(singularityCommand, "build", "--force", sif.getAbsolutePath, s"oci:${image.file.getAbsolutePath}@${manifestDigest}"),
+      logger,
+      logger)
+
+    val config =
+      val d = DockerMetadata.OCI.parseDigest(manifest.config.digest)
+      Registry.decodeConfig(image.file.toScala / "blobs" / d.hashType / d.hash contentAsString).get
+
+    SingularityImageFile(
+      file = sif,
+      workDirectory = config.config.flatMap(_.WorkingDir),
+      env = config.config.flatMap(_.Env),
+      layers = manifest.layers.map(_.digest),
+      command = config.config.flatMap(_.Cmd.map(_.last))
+    )
+
+
   def executeFlatImage(
     image: FlatImage,
     tmpDirectory: File,
@@ -212,7 +249,7 @@ object Singularity:
     error: PrintStream = tool.outputLogger): OverlayImage =
     overlay.getParentFile.mkdirs()
     overlay.delete()
-    ProcessUtil.execute(Seq(singularityCommand, "overlay", "create", "-S", "-s", overlaySize.toMegabytes.intValue.toString, overlay.getAbsolutePath), out = output, err = error)
+    ProcessUtil.execute(Seq(singularityCommand, "overlay", "create", "-S", "-s", overlaySize.toMegabytes.intValue.toString, overlay.getAbsolutePath), out = output, err = error, throwError = true)
     OverlayImage(overlay)
 
   def copyOverlay(

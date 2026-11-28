@@ -27,6 +27,7 @@ import io.circe.parser._
 import io.circe.Decoder
 import io.circe.generic.semiauto._
 
+
 object InternetProtocol:
   sealed abstract class InternetProtocol(val typeProtocol: String)
   case object TCP extends InternetProtocol("TCP")
@@ -53,35 +54,30 @@ object OCI {
     User: Option[String],
     Volumes: Option[Map[String, String]], //EmptyObject]],
     WorkingDir: Option[String])
+
+
+  def parseManifest(image: File, architecture: String) =
+    import better.files.*
+    val index = Registry.decodeOCIIndex((image.toScala / "index.json").contentAsString).get
+    val descriptor = index.manifests.head
+    
+    def content =
+      val d = DockerMetadata.OCI.parseDigest(descriptor.digest)
+      (image.toScala / "blobs" / d.hashType / d.hash).contentAsString
+
+    descriptor.mediaType match
+      case "application/vnd.oci.image.index.v1+json" =>
+        val blobIndex = Registry.decodeOCIIndex(content).get
+        val descriptor = blobIndex.manifests.find(_.platform.map(_.architecture).contains(architecture)).head
+        Registry.decodeManifestSchema2(content).get
+
+      case "application/vnd.oci.image.manifest.v1+json" =>
+        Registry.decodeManifestSchema2(content).get
+
+      case t => throw new RuntimeException(s"Unsupported media type $t")
+
+
   implicit val ConfigurationDataDecoder: Decoder[ConfigurationData] = deriveDecoder
-
-  //TODO: test
-  def getManifestFile(rootFiles: Array[String]): Option[String] = {
-    val manifests = rootFiles.filter(_.endsWith("manifest.json"))
-    if (!manifests.isEmpty) Some(manifests(0))
-    else None
-  }
-
-  def harvestManifestData(manifestRaw: String) = {
-    val manifest = decode[List[ManifestData]](manifestRaw)
-
-    manifest match {
-      case Right(m) => m.head
-      case Left(error) => throw error
-    }
-  }
-
-  def harvestConfigData(configRaw: String) = {
-    case class ConfigFile(config: Option[ConfigurationData])
-    implicit val ConfigurationFileDecoder: Decoder[ConfigFile] = deriveDecoder
-
-    val config = decode[ConfigFile](configRaw)
-
-    config.toOption.flatMap(_.config) match {
-      case Some(c) => c
-      case _ => throw InvalidConfigData(configRaw)
-    }
-  }
 
   object WhiteoutUtils:
     /* @see <a href="https://github.com/docker/docker/blob/master/pkg/archive/whiteouts.go">Whiteout files</a> */

@@ -21,7 +21,6 @@ import java.io.File
 
 import better.files.{ File => BFile, _ }
 import container.Extractor._
-import container.OCI._
 import container.tool.Tar
 
 object ImageBuilder:
@@ -48,7 +47,7 @@ object ImageBuilder:
 
       layers.zipWithIndex.foreach: (l, i) =>
         Tar.extract((savedImage.file.toScala / l.path).toJava, destination, compressed = l.zipped, filter = Some(e => OCI.WhiteoutUtils.isWhiteout(java.nio.file.Paths.get(e.getName))))
-        removeWhiteouts(destination)
+        OCI.removeWhiteouts(destination)
         Tar.extract((savedImage.file.toScala / l.path).toJava, destination, compressed = l.zipped, filter = Some(e => !OCI.WhiteoutUtils.isWhiteout(java.nio.file.Paths.get(e.getName))))
 
     def extractV1 =
@@ -65,21 +64,7 @@ object ImageBuilder:
         layers = manifest.Layers)
 
     def extractOCI(architecture: String = "amd64") =
-      val index = Registry.decodeOCIIndex((image.file.toScala / "index.json").contentAsString).get
-
-      val manifest =
-        val descriptor = index.manifests.head
-        def content =
-          val d = DockerMetadata.OCI.parseDigest(descriptor.digest)
-          (image.file.toScala / "blobs" / d.hashType / d.hash).contentAsString
-        descriptor.mediaType match
-          case "application/vnd.oci.image.index.v1+json" =>
-            val blobIndex = Registry.decodeOCIIndex(content).get
-            val descriptor = blobIndex.manifests.find(_.platform.map(_.architecture).contains(architecture)).head
-            Registry.decodeManifestSchema2(content).get
-
-          case "application/vnd.oci.image.manifest.v1+json" =>
-            Registry.decodeManifestSchema2(content).get
+      val manifest = OCI.parseManifest(image.file, architecture)
       
       val layers =
         manifest.layers.map: l =>
