@@ -46,7 +46,23 @@ object Buildah:
         err = error).last
 
     BuildahImage(hash)
+  
+  def load(
+    image: SavedImage,
+    root: Option[File] = None,
+    output: PrintStream = tool.outputLogger,
+    error: PrintStream = tool.outputLogger) =
+    val hash =
+      ProcessUtil.executeGetLines(
+        ProcessUtil.cmd(
+          "buildah",
+          rootValue(root),
+          "pull",
+          s"docker-archive:${image.file.getAbsolutePath}"),
+        out = output,
+        err = error).last
 
+    BuildahImage(hash)
 
   def saveOCIDirectory(
     buildahImage: BuildahImage,
