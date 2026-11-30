@@ -111,29 +111,40 @@ object Buildah:
         err = error
       ).last
 
-    for
-      (from, to) <- copy
-    do
+    try
+      for
+        (from, to) <- copy
+      do
+        ProcessUtil.successOrThrow(
+          ProcessUtil.cmd(
+            "buildah",
+            rootValue(root),
+            "copy",
+            h0,
+            from.getAbsolutePath,
+            to),
+          out = output,
+          err = error)
+
+      val h2 =
+        ProcessUtil.executeGetLines(
+          ProcessUtil.cmd(
+            "buildah",
+            rootValue(root),
+            "commit",
+            h0
+          ),
+          out = output,
+          err = error).last
+
+      BuildahImage(h2)
+    finally
       ProcessUtil.successOrThrow(
         ProcessUtil.cmd(
           "buildah",
           rootValue(root),
-          "copy",
-          h0,
-          from.getAbsolutePath,
-          to),
-        out = output,
-        err = error)
-
-    val h2 =
-      ProcessUtil.executeGetLines(
-        ProcessUtil.cmd(
-          "buildah",
-          rootValue(root),
-          "commit",
+          "rm",
           h0
         ),
         out = output,
-        err = error).last
-
-    BuildahImage(h2)
+        err = error)
