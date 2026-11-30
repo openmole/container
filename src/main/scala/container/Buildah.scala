@@ -30,11 +30,13 @@ object Buildah:
     layers: Boolean = true,
     root: Option[File] = None,
     noCache: Boolean = false,
+    pull: Option[String] = None,
     output: PrintStream = tool.outputLogger,
     error: PrintStream = tool.outputLogger): BuildahImage =
 
     def layersValue = if layers then Seq("--layers") else Seq()
     def noCacheValue = if noCache then Seq("--no-cache") else Seq()
+    def pullValue = pull.map(p => s"--pull=$p")
 
     val hash =
       ProcessUtil.executeGetLines(
@@ -43,6 +45,7 @@ object Buildah:
           rootValue(root),
           "build",
           noCacheValue,
+          pullValue,
           layersValue,
           directory.getAbsolutePath),
         out = output,
