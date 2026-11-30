@@ -54,7 +54,7 @@ object Buildah:
     BuildahImage(hash)
   
   def load(
-    image: SavedImage,
+    image: File,
     root: Option[File] = None,
     output: PrintStream = tool.outputLogger,
     error: PrintStream = tool.outputLogger) =
@@ -64,7 +64,7 @@ object Buildah:
           "buildah",
           rootValue(root),
           "pull",
-          s"docker-archive:${image.file.getAbsolutePath}"),
+          s"docker-archive:${image.getAbsolutePath}"),
         out = output,
         err = error).last
 
