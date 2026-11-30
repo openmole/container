@@ -74,7 +74,7 @@ object RegistryImage:
 case class RegistryImage(
   name: String,
   tag: String = "latest",
-  registry: Option[String],
+  registry: Option[String] = None,
   command: Seq[String] = Seq())
 
 object Stream:
