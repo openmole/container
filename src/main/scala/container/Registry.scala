@@ -67,10 +67,14 @@ class NetworkService(val httpProxy: Option[HttpHost])
 case class Err(msg: String):
   def +(o: Err) = Err(msg + o.msg)
 
+object RegistryImage:
+  def defaultRegistry = "https://registry-1.docker.io"
+
+
 case class RegistryImage(
   name: String,
   tag: String = "latest",
-  registry: String = "https://registry-1.docker.io",
+  registry: Option[String],
   command: Seq[String] = Seq())
 
 object Stream:
@@ -206,7 +210,7 @@ object Registry {
 
   def baseURL(image: RegistryImage): String =
     val path = if (image.name.contains("/")) image.name else s"library/${image.name}"
-    s"${image.registry}/v2/$path"
+    s"${image.registry.getOrElse(RegistryImage.defaultRegistry)}/v2/$path"
 
   def download(url: String, timeout: Time, proxy: Option[HttpHost], headers: Seq[(String, String)] = Seq()): String =
     val httpResponse =
