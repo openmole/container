@@ -105,8 +105,8 @@ object Singularity:
       logger)
 
     val config =
-      val d = DockerMetadata.OCI.parseDigest(manifest.config.digest)
-      Registry.decodeConfig(image.file.toScala / "blobs" / d.hashType / d.hash contentAsString).get
+      val d = DockerMetadata.OCI.blobFile(image.file, manifest.config.digest).toScala.contentAsString
+      Registry.decodeConfig(d).get
 
     SingularityImageFile(
       file = sif,

@@ -281,7 +281,12 @@ object DockerMetadata {
     def parseDigest(s: String) =
       val Array(hashType, hash) = s.split(":")
       (hashType = hashType, hash = hash)
-    
+
+    def blobFile(root: java.io.File, digest: String) =
+      import better.files.*
+      val d = DockerMetadata.OCI.parseDigest(digest)
+      (root.toScala / "blobs" / d.hashType / d.hash).toJava
+
     def indexHeader = "application/vnd.oci.image.index.v1+json"
 
     case class OciIndex(

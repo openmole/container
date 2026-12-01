@@ -60,17 +60,15 @@ object OCI {
     import better.files.*
     val index = Registry.decodeOCIIndex((image.toScala / "index.json").contentAsString).get
     val descriptor = index.manifests.head
-    
-    def content =
-      val d = DockerMetadata.OCI.parseDigest(descriptor.digest)
-      (image.toScala / "blobs" / d.hashType / d.hash).contentAsString
+
+    def content = DockerMetadata.OCI.blobFile(image, descriptor.digest).toScala.contentAsString
 
     descriptor.mediaType match
       case "application/vnd.oci.image.index.v1+json" =>
         val blobIndex = Registry.decodeOCIIndex(content).get
         val descriptor = blobIndex.manifests.find(_.platform.map(_.architecture).contains(architecture)).head
-        Registry.decodeManifestSchema2(content).get
-
+        def manifestContent = DockerMetadata.OCI.blobFile(image, descriptor.digest).toScala.contentAsString
+        Registry.decodeManifestSchema2(manifestContent).get
       case "application/vnd.oci.image.manifest.v1+json" =>
         Registry.decodeManifestSchema2(content).get
 

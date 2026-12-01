@@ -39,7 +39,7 @@ object ImageBuilder:
     val destinationFile = java.io.File(FlatImage.root(image), destination)
     container.tool.copyOrMerge(file.toPath, destinationFile.toPath)
 
-  def flattenImage(image: SavedImage, workDirectory: java.io.File): FlatImage =
+  def flattenImage(image: SavedImage, workDirectory: java.io.File, architecture: String = "amd64"): FlatImage =
     case class Layer(path: String, zipped: Boolean)
 
     def extractLayers(savedImage: SavedImage, layers: Seq[Layer], destination: File) =
