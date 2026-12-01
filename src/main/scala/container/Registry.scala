@@ -68,7 +68,7 @@ case class Err(msg: String):
   def +(o: Err) = Err(msg + o.msg)
 
 object RegistryImage:
-  def defaultRegistry = "https://registry-1.docker.io"
+  def defaultRegistry = "registry-1.docker.io"
 
 
 case class RegistryImage(
@@ -210,7 +210,7 @@ object Registry {
 
   def baseURL(image: RegistryImage): String =
     val path = if (image.name.contains("/")) image.name else s"library/${image.name}"
-    s"${image.registry.getOrElse(RegistryImage.defaultRegistry)}/v2/$path"
+    s"https://${image.registry.getOrElse(RegistryImage.defaultRegistry)}/v2/$path"
 
   def download(url: String, timeout: Time, proxy: Option[HttpHost], headers: Seq[(String, String)] = Seq()): String =
     val httpResponse =
@@ -244,7 +244,8 @@ object Registry {
       case "application/vnd.oci.image.index.v1+json" => decode[ImageManifestSchema2List](manifestContent).toTry
       case "application/vnd.docker.distribution.manifest.list.v2+json" => decode[ImageManifestSchema2List](manifestContent).toTry
       case "application/vnd.docker.distribution.manifest.v2+json" => decode[ImageManifestSchema2](manifestContent).toTry
-      case other => decode[ImageManifestSchema1](manifestContent).toTry
+      case "application/vnd.oci.image.index.v1+json" => decode[ImageManifestSchema1](manifestContent).toTry
+      case other => throw new RuntimeException("Unsupported manifest media type " + other)
 
   object Config:
     def workDirectory(config: ImageJSON) = config.config.flatMap(_.WorkingDir) orElse config.container_config.flatMap(_.WorkingDir)

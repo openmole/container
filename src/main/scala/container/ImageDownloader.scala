@@ -40,14 +40,6 @@ object ImageDownloader {
     def toHost(httpProxy: HttpProxy) = HttpHost.create(httpProxy.uri)
 
   case class HttpProxy(uri: String)
-
-  case class ContainerConf(cmd: List[String])
-  case class Config(
-    id: String,
-    parent: String,
-    created: String,
-    containerConfig: ContainerConf)
-
   case class ImageNotFound(image: RegistryImage, e: Option[Throwable] = None) extends Exception(e.orNull)
 
   //  def downloadImageWithDocker(dockerImage: RegistryImage): SavedImage = {
@@ -99,7 +91,15 @@ object ImageDownloader {
 
     val retryCount = retry.getOrElse(0)
 
-    val manifestString = Retry.retry(retryCount)(downloadManifest(dockerImage, timeout, proxy = proxy.map(HttpProxy.toHost)))
+    val manifestString =
+      // TODO create an enum
+      val accept =
+        "application/vnd.oci.image.index.v1+json, " +
+          "application/vnd.oci.image.manifest.v1+json, " +
+          "application/vnd.docker.distribution.manifest.list.v2+json, " +
+          "application/vnd.docker.distribution.manifest.v2+json"
+      val headers = Seq("Accept" -> accept)
+      Retry.retry(retryCount)(downloadManifest(dockerImage, timeout, proxy = proxy.map(HttpProxy.toHost), headers = headers))
     val decodedManifest = decodeManifest(manifestString)
 
     decodedManifest match
