@@ -69,9 +69,7 @@ object OCI {
         val descriptor = blobIndex.manifests.find(_.platform.map(_.architecture).contains(architecture)).head
         def manifestContent = DockerMetadata.OCI.blobFile(image, descriptor.digest).toScala.contentAsString
         Registry.decodeManifestSchema2(manifestContent).get
-      case "application/vnd.oci.image.manifest.v1+json" =>
-        Registry.decodeManifestSchema2(content).get
-
+      case "application/vnd.oci.image.manifest.v1+json" => Registry.decodeManifestSchema2(content).get
       case t => throw new RuntimeException(s"Unsupported media type $t")
 
 

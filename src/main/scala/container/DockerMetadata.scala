@@ -250,7 +250,7 @@ object DockerMetadata {
       mediaType: String,
       platform: ManifestField.Platform)
 
-    case class Media(mediaType: String, digest: String, size: Int)
+    case class Media(mediaType: String, digest: String, size: Long)
 
   case class ImageManifestSchema2(
     config: ImageManifestSchema2.Media,

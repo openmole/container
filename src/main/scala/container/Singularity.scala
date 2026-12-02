@@ -98,7 +98,7 @@ object Singularity:
             case None => index.manifests.last.digest
 
     val manifest = OCI.parseManifest(image.file, architecture)
-
+    
     ProcessUtil.successOrThrow(
       Seq(singularityCommand, "build", "--force", sif.getAbsolutePath, s"oci:${image.file.getAbsolutePath}@${manifestDigest}"),
       logger,
