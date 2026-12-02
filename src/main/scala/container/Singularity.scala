@@ -43,6 +43,7 @@ object Singularity:
     sif: File,
     permissive: Boolean = true,
     singularityCommand: String = "singularity",
+    mkSquashFSArgs: Option[String] = None,
     logger: PrintStream = tool.outputLogger): SingularityImageFile =
 
     val file = if !sif.getName.endsWith("sif") then java.io.File(sif.getParentFile, sif.getName + ".sif") else sif
@@ -62,10 +63,10 @@ object Singularity:
     val rootDirectory = FlatImage.root(image).toScala
 
     if permissive then rootDirectory.listRecursively.foreach(f => setPermissions(f.toJava))
-
+    val mkSquashFSArgsValue = mkSquashFSArgs.map(v => s"--mksquashfs-args=${v}")
     val ret =
       ProcessUtil.execute(
-        Seq(singularityCommand, "build", "--force", file.getAbsolutePath, rootDirectory.toJava.getAbsolutePath),
+        ProcessUtil.cmd(singularityCommand, "build", mkSquashFSArgsValue, "--force", file.getAbsolutePath, rootDirectory.toJava.getAbsolutePath),
         logger,
         logger)
 
@@ -98,7 +99,7 @@ object Singularity:
             case None => index.manifests.last.digest
 
     val manifest = OCI.parseManifest(image.file, architecture)
-    
+
     ProcessUtil.successOrThrow(
       Seq(singularityCommand, "build", "--force", sif.getAbsolutePath, s"oci:${image.file.getAbsolutePath}@${manifestDigest}"),
       logger,
