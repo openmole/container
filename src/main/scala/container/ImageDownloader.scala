@@ -169,7 +169,7 @@ object ImageDownloader {
 
               (tmpLayerDir / "VERSION").appendLine("1.0")
 
-              Retry.retry(retryCount)(downloadBlob(dockerImage, Layer(hash), tmpLayerDir / "layer.tar", timeout, proxy = proxy.map(HttpProxy.toHost)))
+              Retry.retry(retryCount)(downloadBlob(dockerImage, Layer(hash), tmpLayerDir / "layer.tar.part", tmpLayerDir / "layer.tar", timeout, proxy = proxy.map(HttpProxy.toHost)))
 
               val layerHash = Hash.sha256(tmpLayerDir / "layer.tar" toJava)
 
@@ -177,7 +177,6 @@ object ImageDownloader {
                 if !idFile.exists
                 then
                   val layerPath: File = imageDirectoryValue / layerHash
-                  //tmpLayerDir.moveTo(layerPath)
                   if !layerPath.exists
                   then java.nio.file.Files.move(tmpLayerDir.path, layerPath.path, File.CopyOptions(overwrite = false): _*)
                   else tmpLayerDir.delete()

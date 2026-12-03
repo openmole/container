@@ -252,17 +252,49 @@ object Registry {
     def env(config: ImageJSON) = config.config.flatMap(_.Env) orElse config.container_config.flatMap(_.Env)
 
   def layers(manifest: ImageManifestSchema1): Seq[Layer] =
-    for {
-      fsLayers ← manifest.fsLayers.toSeq
-      fsLayer ← fsLayers
-    } yield Layer(fsLayer.blobSum)
+    for
+      fsLayers <- manifest.fsLayers.toSeq
+      fsLayer <- fsLayers
+    yield Layer(fsLayer.blobSum)
 
-  def downloadBlob(image: RegistryImage, layer: Layer, file: BFile, timeout: Time, proxy: Option[HttpHost]): Unit =
-    val url = s"""${baseURL(image)}/blobs/${layer.digest}"""
-    execute(Token.withToken(url, timeout, proxy = proxy), preventGetHeaderForward = true, proxy = proxy): response ⇒
-      val os = file.newOutputStream
-      try Stream.copy(new GZIPInputStream(response.getEntity.getContent), os)
-      finally os.close()
+//  def downloadBlob(image: RegistryImage, layer: Layer, file: BFile, timeout: Time, proxy: Option[HttpHost]): Unit =
+//    val url = s"""${baseURL(image)}/blobs/${layer.digest}"""
+//    execute(Token.withToken(url, timeout, proxy = proxy), preventGetHeaderForward = true, proxy = proxy): response ⇒
+//      val os = file.newOutputStream
+//      try Stream.copy(new GZIPInputStream(response.getEntity.getContent), os)
+//      finally os.close()
+  
+  def downloadBlob(image: RegistryImage, layer: Layer, part: BFile, file: BFile, timeout: Time, proxy: Option[HttpHost]): Unit = {
+    val url = s"${baseURL(image)}/blobs/${layer.digest}"
 
+    val downloaded = if part.exists then part.size else 0L
+    val get = Token.withToken(url, timeout, proxy = proxy)
+    if downloaded > 0 then get.setHeader("Range", s"bytes=$downloaded-")
+
+    execute(get, preventGetHeaderForward = true, proxy = proxy): response =>
+      response.getStatusLine.getStatusCode match
+        case 206 if downloaded > 0 => // server honored the range: append
+          val os = part.newOutputStream(using BFile.OpenOptions.append)
+          try Stream.copy(response.getEntity.getContent, os)
+          finally os.close()
+        case 416 => // offset beyond end: part file is already complete, fall through
+        case _ => // 200 or anything else: server can't resume, start over
+          part.delete(swallowIOExceptions = true)
+          val os = part.newOutputStream
+          try Stream.copy(response.getEntity.getContent, os)
+          finally os.close()
+
+    // Decompress the completed compressed blob into the final file
+    val gz = new GZIPInputStream(part.newInputStream)
+    val os = file.newOutputStream
+    try Stream.copy(gz, os)
+    finally
+      os.close()
+      gz.close()
+      part.delete()
+
+  }
 }
+
+
 
