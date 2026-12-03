@@ -167,27 +167,23 @@ object ImageDownloader {
 
               tmpLayerDir.createDirectories()
 
-              (tmpLayerDir / "VERSION").appendLine("1.0")
+              try
+                (tmpLayerDir / "VERSION").appendLine("1.0")
+                Retry.retry(retryCount)(downloadBlob(dockerImage, Layer(hash), tmpLayerDir / "layer.tar.part", tmpLayerDir / "layer.tar", timeout, proxy = proxy.map(HttpProxy.toHost)))
 
-              Retry.retry(retryCount)(downloadBlob(dockerImage, Layer(hash), tmpLayerDir / "layer.tar.part", tmpLayerDir / "layer.tar", timeout, proxy = proxy.map(HttpProxy.toHost)))
+                val layerHash = Hash.sha256(tmpLayerDir / "layer.tar" toJava)
 
-              val layerHash = Hash.sha256(tmpLayerDir / "layer.tar" toJava)
+                lock.withLockInDirectory(existingIndexDirectory.toJava):
+                  if !idFile.exists
+                  then
+                    val layerPath: File = imageDirectoryValue / layerHash
+                    if !layerPath.exists then java.nio.file.Files.move(tmpLayerDir.path, layerPath.path, File.CopyOptions(overwrite = false): _*)
 
-              lock.withLockInDirectory(existingIndexDirectory.toJava):
-                if !idFile.exists
-                then
-                  val layerPath: File = imageDirectoryValue / layerHash
-                  if !layerPath.exists
-                  then java.nio.file.Files.move(tmpLayerDir.path, layerPath.path, File.CopyOptions(overwrite = false): _*)
-                  else tmpLayerDir.delete()
-
-                  idFile.createFile()
-                  idFile write layerHash
-                  (hash, layerHash)
-                else
-                  tmpLayerDir.delete()
-                  (hash, idFile.contentAsString)
-
+                    idFile.createFile()
+                    idFile write layerHash
+                    (hash, layerHash)
+                  else (hash, idFile.contentAsString)
+              finally tmpLayerDir.delete(swallowIOExceptions = true)
             else (hash, idFile.contentAsString)
 
         val layersHashMap = Await.result(Future.sequence(layersMap), Duration.Inf).toMap

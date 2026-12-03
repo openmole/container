@@ -263,7 +263,7 @@ object Registry {
 //      val os = file.newOutputStream
 //      try Stream.copy(new GZIPInputStream(response.getEntity.getContent), os)
 //      finally os.close()
-  
+
   def downloadBlob(image: RegistryImage, layer: Layer, part: BFile, file: BFile, timeout: Time, proxy: Option[HttpHost]): Unit = {
     val url = s"${baseURL(image)}/blobs/${layer.digest}"
 
